@@ -8,6 +8,42 @@ umask 022
 readonly PACMAN=/usr/bin/pacman
 readonly LOCK=/var/lib/pacman/db.lck
 readonly SYNC=/var/lib/pacman/sync
+held=
+
+busy() {
+  echo "Package database locked: another package manager is using it. Wait for it to finish, then try again."
+  echo "If no package manager is running (for example after a crash or power loss), an administrator can remove $LOCK by hand."
+  exit 3
+}
+
+take_lock() {
+  if [[ -e $LOCK || -L $LOCK ]]; then
+    busy
+  fi
+  set -o noclobber
+  if ! { exec 3>"$LOCK"; } 2>/dev/null; then
+    set +o noclobber
+    if [[ -e $LOCK || -L $LOCK ]]; then
+      busy
+    fi
+    echo "couldn't create $LOCK"
+    exit 1
+  fi
+  set +o noclobber
+  held=1
+  trap release_lock EXIT
+  trap 'exit 1' INT TERM HUP
+}
+
+release_lock() {
+  if [ -n "$held" ]; then
+    if [ "$LOCK" -ef /dev/fd/3 ]; then
+      /usr/bin/rm -f -- "$LOCK"
+    fi
+    exec 3>&-
+    held=
+  fi
+}
 
 clear_bad_signatures() {
   local f first
@@ -38,12 +74,11 @@ upgrade_flags() {
 case "${1:-}" in
   upgrade)
     [ $# -eq 1 ] || exit 2
-    if [[ -e $LOCK || -L $LOCK ]]; then
-      echo "Package database locked. Finish the active transaction before retrying." >&2
-      exit 1
-    fi
+    take_lock
     clear_bad_signatures
     flags=$(upgrade_flags)
+    release_lock
+    trap - EXIT INT TERM HUP
     exec "$PACMAN" "$flags" --noconfirm
     ;;
   rollback)

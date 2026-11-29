@@ -37,7 +37,9 @@ jobs:
         with:
           persist-credentials: false
       - run: bash -n dist/kuaka-helper
-      - run: shellcheck dist/kuaka-helper
+      - run: bash -n tests/helper-lock.sh
+      - run: shellcheck dist/kuaka-helper tests/helper-lock.sh
+      - run: bash tests/helper-lock.sh
       - name: helper refuses unknown requests
         run: |
           set -euo pipefail

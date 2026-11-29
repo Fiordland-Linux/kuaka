@@ -155,6 +155,13 @@ fn pkexec_result(code: i32) -> Result<()> {
     }
 }
 
+fn upgrade_result(code: i32) -> Result<()> {
+    if code == 3 {
+        bail!("Another app is installing or updating software. Wait for it to finish, then try again.");
+    }
+    pkexec_result(code)
+}
+
 fn helper(args: &[&str]) -> Result<Command> {
     let allowed = matches!(args, ["upgrade"])
         || matches!(args, ["rollback", n] if n.len() <= 9 && !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));
@@ -180,7 +187,7 @@ pub fn run(system: bool, flatpak: bool, expected: usize, on: &dyn Fn(Event)) -> 
         on(Event::Progress(0.02));
         let mut progress = PacmanProgress::new(expected);
         let code = stream(helper(&["upgrade"])?, on, |l| progress.feed(l))?;
-        pkexec_result(code)?;
+        upgrade_result(code)?;
     }
     if flatpak && sys::has(sys::FLATPAK) {
         on(Event::Status("Updating apps".into()));
@@ -293,6 +300,13 @@ mod tests {
     fn helper_allowlist() {
         assert!(pkexec_result(126).is_err());
         assert!(pkexec_result(0).is_ok());
+        let busy = upgrade_result(3).unwrap_err().to_string();
+        assert!(busy.contains("Another app"));
+        assert!(!pkexec_result(3)
+            .unwrap_err()
+            .to_string()
+            .contains("Another app"));
+        assert!(upgrade_result(0).is_ok());
         if sys::has(sys::PKEXEC) && sys::has(sys::HELPER) {
             assert!(helper(&["upgrade"]).is_ok());
             assert!(helper(&["rollback", "12"]).is_ok());

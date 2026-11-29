@@ -26,7 +26,7 @@ Environment overrides: `KUAKA_THEME=dark|light`, `KUAKA_LOW_END=0|1`, `KUAKA_RED
 
 Pending updates come from `tawaki check --json`. Without tawaki, kuaka falls back to `checkupdates` and `flatpak remote-ls --updates` (no AUR).
 
-System updates and rollbacks run through `/usr/lib/kuaka/kuaka-helper` via `/usr/bin/pkexec`. The helper only accepts `upgrade` and `rollback <number>`, uses absolute paths, clears a pacman lock only when it is older than the current boot or no package manager is running, removes HTML error pages that mirrors sometimes serve as database signatures, and uses `-Syuu` on the stable channel, like tawaki. Flatpak apps update as your user. Every other program kuaka starts is called by absolute path with a fixed argument list, never through a shell.
+System updates and rollbacks run through `/usr/lib/kuaka/kuaka-helper` via `/usr/bin/pkexec`. The helper only accepts `upgrade` and `rollback <number>`, uses absolute paths, never removes a pacman lock it did not create (if another package manager holds `/var/lib/pacman/db.lck` it stops with exit code 3; after a crash an administrator removes the stale lock by hand), takes the lock itself while it removes HTML error pages that mirrors sometimes serve as database signatures, and uses `-Syuu` on the stable channel, like tawaki. Flatpak apps update as your user. Every other program kuaka starts is called by absolute path with a fixed argument list, never through a shell.
 
 Settings live in `~/.config/kuaka/kuaka.conf` and the tray's notification memory in `~/.local/state/kuaka/`, both in private (0700) folders with 0600 files.
 
