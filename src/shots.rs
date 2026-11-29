@@ -60,6 +60,7 @@ fn demo(pending: bool) -> Snapshot {
                 vec![]
             }),
             via_tawaki: true,
+            timed_out: false,
         },
         sizes,
         restart: data::Restart::default(),

@@ -2,7 +2,7 @@ use std::ffi::OsStr;
 use std::io::Read;
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, ExitStatus, Stdio};
+use std::process::{Child, Command, Stdio};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
@@ -33,25 +33,61 @@ pub fn command(bin: &str) -> Command {
     c
 }
 
-fn wait_until(child: &mut Child, deadline: Instant) -> Option<ExitStatus> {
+const STOP_GRACE: Duration = Duration::from_secs(5);
+const OUTPUT_GRACE: Duration = Duration::from_secs(2);
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Run {
+    Done(Option<i32>, String),
+    TimedOut,
+    Failed,
+}
+
+fn exited(child: &Child) -> Option<bool> {
+    let mut info: libc::siginfo_t = unsafe { std::mem::zeroed() };
+    let r = unsafe {
+        libc::waitid(
+            libc::P_PID,
+            child.id() as libc::id_t,
+            &mut info,
+            libc::WEXITED | libc::WNOHANG | libc::WNOWAIT,
+        )
+    };
+    if r != 0 {
+        return None;
+    }
+    Some(unsafe { info.si_pid() } != 0)
+}
+
+fn exits_by(child: &Child, deadline: Instant) -> Option<bool> {
     loop {
-        match child.try_wait() {
-            Ok(Some(status)) => return Some(status),
-            Ok(None) if Instant::now() < deadline => std::thread::sleep(Duration::from_millis(100)),
-            Ok(None) => {
-                // run_command gives each check its own group. checkupdates can
-                // be waiting on a second process that also holds the output pipe.
-                unsafe { libc::killpg(child.id() as libc::pid_t, libc::SIGKILL) };
-                let _ = child.kill();
-                let _ = child.wait();
-                return None;
-            }
-            Err(_) => return None,
+        if exited(child)? {
+            return Some(true);
         }
+        let now = Instant::now();
+        if now >= deadline {
+            return Some(false);
+        }
+        std::thread::sleep(
+            deadline
+                .saturating_duration_since(now)
+                .min(Duration::from_millis(50)),
+        );
     }
 }
 
-pub fn run_output<I, S>(bin: &str, args: I, timeout: Duration) -> Option<(Option<i32>, String)>
+fn kill_group(child: &Child, signal: libc::c_int) {
+    unsafe { libc::killpg(child.id() as libc::pid_t, signal) };
+}
+
+fn stop(child: &mut Child, grace: Duration) {
+    kill_group(child, libc::SIGTERM);
+    let _ = exits_by(child, Instant::now() + grace);
+    kill_group(child, libc::SIGKILL);
+    let _ = child.wait();
+}
+
+pub fn run_output<I, S>(bin: &str, args: I, timeout: Duration) -> Run
 where
     I: IntoIterator<Item = S>,
     S: AsRef<OsStr>,
@@ -59,26 +95,51 @@ where
     run_command(command(bin).args(args), timeout)
 }
 
-pub fn run_command(cmd: &mut Command, timeout: Duration) -> Option<(Option<i32>, String)> {
-    let mut child = cmd
+pub fn run_command(cmd: &mut Command, timeout: Duration) -> Run {
+    run_with_grace(cmd, timeout, STOP_GRACE)
+}
+
+fn run_with_grace(cmd: &mut Command, timeout: Duration, grace: Duration) -> Run {
+    let Ok(mut child) = cmd
         .process_group(0)
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()
-        .ok()?;
-    let out = child.stdout.take()?;
+    else {
+        return Run::Failed;
+    };
+    let Some(out) = child.stdout.take() else {
+        stop(&mut child, Duration::ZERO);
+        return Run::Failed;
+    };
     let (tx, rx) = mpsc::channel();
     std::thread::spawn(move || {
         let mut buf = Vec::new();
         let _ = out.take(OUTPUT_LIMIT).read_to_end(&mut buf);
         let _ = tx.send(buf);
     });
-    let deadline = Instant::now() + timeout;
-    let status = wait_until(&mut child, deadline)?;
-    let buf = rx
-        .recv_timeout(deadline.saturating_duration_since(Instant::now()) + Duration::from_secs(2))
-        .ok()?;
-    Some((status.code(), String::from_utf8_lossy(&buf).into_owned()))
+    match exits_by(&child, Instant::now() + timeout) {
+        Some(true) => {}
+        Some(false) => {
+            stop(&mut child, grace);
+            return Run::TimedOut;
+        }
+        None => {
+            stop(&mut child, Duration::ZERO);
+            return Run::Failed;
+        }
+    }
+    let buf = rx.recv_timeout(OUTPUT_GRACE).or_else(|_| {
+        kill_group(&child, libc::SIGKILL);
+        rx.recv_timeout(OUTPUT_GRACE)
+    });
+    let status = child.wait();
+    match (status, buf) {
+        (Ok(status), Ok(buf)) => {
+            Run::Done(status.code(), String::from_utf8_lossy(&buf).into_owned())
+        }
+        _ => Run::Failed,
+    }
 }
 
 pub fn output<I, S>(bin: &str, args: I, timeout: Duration) -> Option<String>
@@ -86,8 +147,8 @@ where
     I: IntoIterator<Item = S>,
     S: AsRef<OsStr>,
 {
-    match run_output(bin, args, timeout)? {
-        (Some(0), out) => Some(out),
+    match run_output(bin, args, timeout) {
+        Run::Done(Some(0), out) => Some(out),
         _ => None,
     }
 }
@@ -404,16 +465,145 @@ mod tests {
 
     #[test]
     fn update_check_times_out_and_preserves_no_updates_status() {
-        assert!(run_output(
-            "/bin/sh",
-            ["-c", "sleep 5 & wait"],
-            Duration::from_millis(50)
-        )
-        .is_none());
+        assert_eq!(
+            run_output(
+                "/bin/sh",
+                ["-c", "sleep 5 & wait"],
+                Duration::from_millis(50)
+            ),
+            Run::TimedOut
+        );
         assert_eq!(
             run_output("/bin/sh", ["-c", "exit 2"], Duration::from_secs(2)),
-            Some((Some(2), String::new()))
+            Run::Done(Some(2), String::new())
         );
+        assert_eq!(
+            run_output("/bin/sh", ["-c", "echo ok"], Duration::from_secs(2)),
+            Run::Done(Some(0), "ok\n".into())
+        );
+        assert_eq!(
+            run_output("/nonexistent/kuaka-test", ["x"], Duration::from_secs(1)),
+            Run::Failed
+        );
+    }
+
+    fn scratch(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("kuaka-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    fn gone(pid: &str) -> bool {
+        let stat = format!("/proc/{}/stat", pid.trim());
+        let start = Instant::now();
+        while start.elapsed() < Duration::from_secs(3) {
+            match std::fs::read_to_string(&stat) {
+                Err(_) => return true,
+                Ok(s)
+                    if s.rsplit(')')
+                        .next()
+                        .is_some_and(|r| r.trim_start().starts_with('Z')) =>
+                {
+                    return true
+                }
+                Ok(_) => std::thread::sleep(Duration::from_millis(20)),
+            }
+        }
+        false
+    }
+
+    #[test]
+    fn timed_out_check_cleans_its_own_lock() {
+        let d = scratch("lock");
+        let lock = d.join("db.lck");
+        let script = d.join("checkupdates");
+        std::fs::write(
+            &script,
+            "trap 'rm -f \"$LOCK\"' INT TERM EXIT\n: > \"$LOCK\"\nsleep 30\n",
+        )
+        .unwrap();
+        let mut c = command("/bin/bash");
+        c.arg(&script).env("LOCK", &lock);
+        let start = Instant::now();
+        assert_eq!(
+            run_with_grace(&mut c, Duration::from_millis(300), Duration::from_secs(5)),
+            Run::TimedOut
+        );
+        assert!(start.elapsed() < Duration::from_secs(4));
+        assert!(!lock.exists());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn stubborn_check_is_killed_after_the_grace() {
+        let d = scratch("stubborn");
+        let pid = d.join("pid");
+        let mut c = command("/bin/bash");
+        c.args(["-c", "trap '' TERM; echo $$ > \"$P\"; sleep 30"])
+            .env("P", &pid);
+        let start = Instant::now();
+        assert_eq!(
+            run_with_grace(
+                &mut c,
+                Duration::from_millis(200),
+                Duration::from_millis(300)
+            ),
+            Run::TimedOut
+        );
+        assert!(start.elapsed() < Duration::from_secs(3));
+        assert!(gone(&std::fs::read_to_string(&pid).unwrap()));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn real_checkupdates_timeout_leaves_no_stale_lock() {
+        if !has(CHECKUPDATES) || !has("/usr/bin/fakeroot") {
+            eprintln!("checkupdates or fakeroot missing, skipping");
+            return;
+        }
+        let d = scratch("checkupdates");
+        let bin = d.join("bin");
+        let db = d.join("db");
+        let started = d.join("started");
+        std::fs::create_dir_all(&bin).unwrap();
+        let shim = bin.join("pacman");
+        std::fs::write(
+            &shim,
+            format!(
+                "#!/bin/bash\nif [ \"$1\" != -Sy ]; then exec /usr/bin/pacman \"$@\"; fi\nwhile [ $# -gt 0 ]; do [ \"$1\" = --dbpath ] && db=$2; shift; done\n: > \"$db/db.lck\"\n: > {}\nsleep 30\n",
+                started.display()
+            ),
+        )
+        .unwrap();
+        std::fs::set_permissions(&shim, std::os::unix::fs::PermissionsExt::from_mode(0o755))
+            .unwrap();
+        let mut c = command(CHECKUPDATES);
+        c.arg("--nocolor")
+            .env("CHECKUPDATES_DB", &db)
+            .env("PATH", format!("{}:{SAFE_PATH}", bin.display()));
+        assert_eq!(
+            run_with_grace(&mut c, Duration::from_secs(3), STOP_GRACE),
+            Run::TimedOut
+        );
+        assert!(started.exists(), "the fake download never started");
+        assert!(std::fs::symlink_metadata(db.join("db.lck")).is_err());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn leftover_child_holding_output_is_killed() {
+        let start = Instant::now();
+        let Run::Done(code, out) = run_output(
+            "/bin/sh",
+            ["-c", "sleep 30 & echo $!; exit 0"],
+            Duration::from_secs(10),
+        ) else {
+            panic!("check did not finish");
+        };
+        assert_eq!(code, Some(0));
+        assert!(start.elapsed() < Duration::from_secs(8));
+        assert!(gone(&out));
     }
 
     #[test]

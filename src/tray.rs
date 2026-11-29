@@ -8,12 +8,14 @@ use std::time::Duration;
 
 const FIRST: Duration = Duration::from_secs(90);
 const RETRY: Duration = Duration::from_secs(3600);
+const TIMEOUT_RETRY: Duration = Duration::from_secs(900);
 
 #[derive(Default)]
 struct State {
     count: usize,
     restart: bool,
     failed: bool,
+    timed_out: bool,
 }
 
 struct Tray {
@@ -67,6 +69,8 @@ impl ksni::Tray for Tray {
         let s = self.state.lock().unwrap_or_else(|e| e.into_inner());
         let text = if s.restart {
             "Restart to finish updating".to_string()
+        } else if s.timed_out {
+            "Update check timed out, trying again soon".to_string()
         } else if s.failed {
             "Couldn't check for updates".to_string()
         } else if s.count == 0 {
@@ -137,6 +141,16 @@ fn notify(count: usize) {
     });
 }
 
+fn retry_after(p: &data::Pending, every: Duration) -> Duration {
+    if p.timed_out() {
+        TIMEOUT_RETRY.min(every)
+    } else if p.failed() {
+        RETRY.min(every)
+    } else {
+        every
+    }
+}
+
 pub fn paused(settings: &Settings) -> bool {
     (settings.pause_on_battery && sys::on_battery())
         || (settings.pause_on_metered && sys::metered())
@@ -172,6 +186,7 @@ pub fn run() -> anyhow::Result<()> {
             s.count = p.total();
             s.restart = restart;
             s.failed = p.failed();
+            s.timed_out = p.timed_out();
         }
         handle.update(|_| {});
         if settings.notify && !p.failed() {
@@ -185,6 +200,26 @@ pub fn run() -> anyhow::Result<()> {
                 let _ = seen.save();
             }
         }
-        wait = if p.failed() { RETRY.min(every) } else { every };
+        wait = retry_after(&p, every);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn timeouts_retry_sooner() {
+        let every = Duration::from_secs(6 * 3600);
+        let mut p = data::Pending::default();
+        assert_eq!(retry_after(&p, every), RETRY);
+        p.timed_out = true;
+        assert_eq!(retry_after(&p, every), TIMEOUT_RETRY);
+        assert_eq!(
+            retry_after(&p, Duration::from_secs(60)),
+            Duration::from_secs(60)
+        );
+        p.pacman = Some(vec![]);
+        assert_eq!(retry_after(&p, every), every);
     }
 }

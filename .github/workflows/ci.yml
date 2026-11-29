@@ -18,7 +18,7 @@ jobs:
     timeout-minutes: 40
     container: archlinux:latest
     steps:
-      - run: pacman -Syu --noconfirm --needed git rust gcc pkgconf fontconfig freetype2 libxkbcommon libxkbcommon-x11 wayland libglvnd libx11 libxcursor libxrandr libxi dbus
+      - run: pacman -Syu --noconfirm --needed git rust gcc pkgconf fontconfig freetype2 libxkbcommon libxkbcommon-x11 wayland libglvnd libx11 libxcursor libxrandr libxi dbus pacman-contrib fakeroot
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false

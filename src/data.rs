@@ -33,6 +33,8 @@ pub struct Pending {
     pub flatpak: Option<Vec<Outdated>>,
     #[serde(skip)]
     pub via_tawaki: bool,
+    #[serde(skip)]
+    pub timed_out: bool,
 }
 
 fn count(l: &Option<Vec<Outdated>>) -> usize {
@@ -50,6 +52,10 @@ impl Pending {
 
     pub fn failed(&self) -> bool {
         self.pacman.is_none()
+    }
+
+    pub fn timed_out(&self) -> bool {
+        self.failed() && self.timed_out
     }
 
     pub fn new_release(&self) -> Option<String> {
@@ -171,9 +177,9 @@ fn fallback() -> Pending {
         if let Some(db) = &cmd_db {
             c.env("CHECKUPDATES_DB", db);
         }
-        run_checkupdates(c)
+        checkupdates_result(sys::run_command(&mut c, CHECK_TIMEOUT))
     } else {
-        None
+        Err(false)
     };
     let flatpak = if sys::has(sys::FLATPAK) {
         sys::output(
@@ -187,7 +193,8 @@ fn fallback() -> Pending {
     };
     Pending {
         release: Some(release()).filter(|r| !r.is_empty()),
-        pacman,
+        timed_out: pacman == Err(true),
+        pacman: pacman.ok(),
         aur: None,
         flatpak,
         via_tawaki: false,
@@ -195,20 +202,35 @@ fn fallback() -> Pending {
     .sanitize()
 }
 
-fn run_checkupdates(mut c: std::process::Command) -> Option<Vec<Outdated>> {
-    let (code, out) = sys::run_command(&mut c, CHECK_TIMEOUT)?;
-    match code {
-        Some(0) => Some(parse_arrows(&out)),
-        Some(2) => Some(vec![]),
+fn checkupdates_result(run: sys::Run) -> Result<Vec<Outdated>, bool> {
+    match run {
+        sys::Run::Done(Some(0), out) => Ok(parse_arrows(&out)),
+        sys::Run::Done(Some(2), _) => Ok(vec![]),
+        sys::Run::TimedOut => Err(true),
+        _ => Err(false),
+    }
+}
+
+fn from_tawaki(run: sys::Run) -> Option<Pending> {
+    match run {
+        sys::Run::Done(Some(0), out) => parse_tawaki(&out),
+        sys::Run::TimedOut => Some(Pending {
+            release: Some(release()).filter(|r| valid_release(r)),
+            timed_out: true,
+            via_tawaki: true,
+            ..Pending::default()
+        }),
         _ => None,
     }
 }
 
 pub fn pending() -> Pending {
     if sys::has(sys::TAWAKI) {
-        if let Some(p) = sys::output(sys::TAWAKI, ["check", "--json"], CHECK_TIMEOUT)
-            .and_then(|o| parse_tawaki(&o))
-        {
+        if let Some(p) = from_tawaki(sys::run_output(
+            sys::TAWAKI,
+            ["check", "--json"],
+            CHECK_TIMEOUT,
+        )) {
             return p;
         }
     }
@@ -839,6 +861,38 @@ mod tests {
         let failed =
             parse_tawaki(r#"{"release":null,"pacman":null,"aur":[],"flatpak":[]}"#).unwrap();
         assert!(failed.failed());
+        assert!(!failed.timed_out());
+    }
+
+    #[test]
+    fn check_results_keep_no_updates_and_report_timeouts() {
+        let arrows = "linux 6.17.1-1 -> 6.17.2-1\n".to_string();
+        assert_eq!(
+            checkupdates_result(sys::Run::Done(Some(0), arrows))
+                .unwrap()
+                .len(),
+            1
+        );
+        assert_eq!(
+            checkupdates_result(sys::Run::Done(Some(2), String::new())),
+            Ok(vec![])
+        );
+        assert_eq!(
+            checkupdates_result(sys::Run::Done(Some(1), String::new())),
+            Err(false)
+        );
+        assert_eq!(checkupdates_result(sys::Run::TimedOut), Err(true));
+        assert_eq!(checkupdates_result(sys::Run::Failed), Err(false));
+        let slow = from_tawaki(sys::Run::TimedOut).unwrap();
+        assert!(slow.failed() && slow.timed_out());
+        assert!(from_tawaki(sys::Run::Done(Some(1), String::new())).is_none());
+        assert!(from_tawaki(sys::Run::Failed).is_none());
+        let ok = from_tawaki(sys::Run::Done(
+            Some(0),
+            r#"{"release":"1.0.0","pacman":[],"aur":[],"flatpak":[]}"#.into(),
+        ))
+        .unwrap();
+        assert!(!ok.failed() && !ok.timed_out());
     }
 
     #[test]

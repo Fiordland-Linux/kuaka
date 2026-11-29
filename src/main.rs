@@ -125,6 +125,13 @@ pub fn groups(s: &Snapshot) -> Vec<Group> {
 
 pub fn headline(s: &Snapshot) -> (&'static str, String, String) {
     let p = &s.pending;
+    if p.timed_out() {
+        return (
+            "offline",
+            "update check timed out".into(),
+            "The package servers took too long to answer. Kuaka will try again soon, or check again now.".into(),
+        );
+    }
     if p.failed() {
         return (
             "offline",
@@ -411,14 +418,15 @@ fn main() -> anyhow::Result<()> {
         Some("--tray") => return tray::run(),
         Some("--check") => {
             let p = data::pending();
-            println!(
-                "{}",
-                if p.failed() {
-                    "couldn't check".into()
-                } else {
-                    tray::plural(p.total())
-                }
-            );
+            if p.timed_out() {
+                println!("update check timed out, try again later");
+                std::process::exit(75);
+            }
+            if p.failed() {
+                println!("couldn't check");
+                std::process::exit(1);
+            }
+            println!("{}", tray::plural(p.total()));
             return Ok(());
         }
         Some("--version") | Some("-V") => {
@@ -536,6 +544,7 @@ mod tests {
                 aur,
                 flatpak: Some(vec![]),
                 via_tawaki: true,
+                timed_out: false,
             },
             sizes: Default::default(),
             restart: Default::default(),
@@ -557,6 +566,15 @@ mod tests {
     #[test]
     fn headlines() {
         assert_eq!(headline(&snap(None, None)).0, "offline");
+        assert_eq!(headline(&snap(None, None)).1, "couldn't check for updates");
+        let mut slow = snap(None, None);
+        slow.pending.timed_out = true;
+        let (stage, h, _) = headline(&slow);
+        assert_eq!(stage, "offline");
+        assert_eq!(h, "update check timed out");
+        let mut stale = snap(Some(vec![]), Some(vec![]));
+        stale.pending.timed_out = true;
+        assert_eq!(headline(&stale).0, "uptodate");
         assert_eq!(headline(&snap(Some(vec![]), Some(vec![]))).0, "uptodate");
         let (stage, h, _) = headline(&snap(Some(vec![up("a"), up("b")]), Some(vec![up("c")])));
         assert_eq!(stage, "updates");
