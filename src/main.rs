@@ -89,7 +89,7 @@ pub fn groups(s: &Snapshot) -> Vec<Group> {
         }
         out.push(Group {
             kind: "pacman".into(),
-            title: "system".into(),
+            title: "System".into(),
             icon: "deployed_code".into(),
             summary: summary.into(),
             note: "Fiordland, Arch and CachyOS packages, checked and signed by their repositories."
@@ -101,7 +101,7 @@ pub fn groups(s: &Snapshot) -> Vec<Group> {
     if let Some(l) = p.flatpak.as_ref().filter(|l| !l.is_empty()) {
         out.push(Group {
             kind: "flatpak".into(),
-            title: "apps".into(),
+            title: "Apps".into(),
             icon: "apps".into(),
             summary: plural(l.len(), "update", "updates").into(),
             note: "Flatpak apps and runtimes from Flathub.".into(),
@@ -112,7 +112,7 @@ pub fn groups(s: &Snapshot) -> Vec<Group> {
     if let Some(l) = p.aur.as_ref().filter(|l| !l.is_empty()) {
         out.push(Group {
             kind: "aur".into(),
-            title: "aur".into(),
+            title: "AUR".into(),
             icon: "terminal".into(),
             summary: plural(l.len(), "update", "updates").into(),
             note: "Built on this PC from scripts other users wrote. They update in a terminal, where you can read each build script first.".into(),
@@ -128,14 +128,14 @@ pub fn headline(s: &Snapshot) -> (&'static str, String, String) {
     if p.timed_out() {
         return (
             "offline",
-            "update check timed out".into(),
+            "Update check timed out".into(),
             "The package servers took too long to answer. Kuaka will try again soon, or check again now.".into(),
         );
     }
     if p.failed() {
         return (
             "offline",
-            "couldn't check for updates".into(),
+            "Couldn't check for updates".into(),
             "Check your internet connection and try again.".into(),
         );
     }
@@ -150,12 +150,12 @@ pub fn headline(s: &Snapshot) -> (&'static str, String, String) {
     match (n, aur) {
         (0, 0) => (
             "uptodate",
-            "you're up to date".into(),
+            "You're up to date".into(),
             "Nothing to install right now.".into(),
         ),
         (0, a) => (
             "updates",
-            format!("{} ready", plural(a, "aur update", "aur updates")),
+            format!("{} ready", plural(a, "AUR update", "AUR updates")),
             "Only AUR packages have updates. They update in a terminal.".into(),
         ),
         (n, _) => (
@@ -249,7 +249,7 @@ fn check(ui: Weak<App>, shared: Arc<Mutex<Option<data::Pending>>>, keep_stage: b
     if !keep_stage {
         let _ = ui.upgrade_in_event_loop(|ui| {
             ui.set_stage("checking".into());
-            ui.set_headline("checking for updates".into());
+            ui.set_headline("Checking for updates".into());
             ui.set_subline("This takes a few seconds.".into());
         });
     }
@@ -277,7 +277,7 @@ fn runner(
 ) {
     let _ = ui.upgrade_in_event_loop(|ui| {
         ui.set_stage("updating".into());
-        ui.set_headline("updating".into());
+        ui.set_headline("Updating".into());
         ui.set_subline("Keep your PC on. You can keep working while this runs.".into());
         ui.set_error("".into());
         ui.set_progress(0.0);
@@ -334,7 +334,7 @@ fn runner(
                 }
                 Err(e) => {
                     ui.set_stage("error".into());
-                    ui.set_headline("the update stopped".into());
+                    ui.set_headline("The update stopped".into());
                     ui.set_subline(
                         "The details below say what happened. You can try again once it is fixed."
                             .into(),
@@ -478,7 +478,7 @@ fn main() -> anyhow::Result<()> {
                 w.clone(),
                 sh.clone(),
                 move |on| update::run(system, apps, expected, on),
-                ("all done", "Everything that was waiting is installed."),
+                ("All done", "Everything that was waiting is installed."),
             );
         }
     });
@@ -502,7 +502,7 @@ fn main() -> anyhow::Result<()> {
                 w.clone(),
                 sh.clone(),
                 move |on| update::rollback(n, on),
-                ("restored", "Restart to use the restored system."),
+                ("Restored", "Restart to use the restored system."),
             )
         }
     });
@@ -566,12 +566,12 @@ mod tests {
     #[test]
     fn headlines() {
         assert_eq!(headline(&snap(None, None)).0, "offline");
-        assert_eq!(headline(&snap(None, None)).1, "couldn't check for updates");
+        assert_eq!(headline(&snap(None, None)).1, "Couldn't check for updates");
         let mut slow = snap(None, None);
         slow.pending.timed_out = true;
         let (stage, h, _) = headline(&slow);
         assert_eq!(stage, "offline");
-        assert_eq!(h, "update check timed out");
+        assert_eq!(h, "Update check timed out");
         let mut stale = snap(Some(vec![]), Some(vec![]));
         stale.pending.timed_out = true;
         assert_eq!(headline(&stale).0, "uptodate");
@@ -580,7 +580,7 @@ mod tests {
         assert_eq!(stage, "updates");
         assert_eq!(h, "3 updates ready");
         let (_, h, _) = headline(&snap(Some(vec![]), Some(vec![up("c")])));
-        assert_eq!(h, "1 aur update ready");
+        assert_eq!(h, "1 AUR update ready");
     }
 
     #[test]

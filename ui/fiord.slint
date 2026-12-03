@@ -7,31 +7,31 @@ export global Theme {
     in property <bool> symbols: true;
     out property <bool> dark: mode == 1 || (mode == 0 && Palette.color-scheme != ColorScheme.light);
 
-    out property <color> primary: dark ? #9ECAFF : #2C6197;
-    out property <color> on-primary: dark ? #00325A : #FFFFFF;
-    out property <color> primary-container: dark ? #1D4A74 : #D2E4FF;
-    out property <color> on-primary-container: dark ? #D2E4FF : #001C37;
-    out property <color> secondary: dark ? #BAC8DB : #526070;
-    out property <color> secondary-container: dark ? #3A4857 : #D6E4F7;
-    out property <color> on-secondary-container: dark ? #D6E4F7 : #101D2A;
-    out property <color> tertiary: dark ? #86D6CB : #006A62;
-    out property <color> tertiary-container: dark ? #00504A : #A2F2E6;
-    out property <color> on-tertiary-container: dark ? #A2F2E6 : #00201D;
+    out property <color> primary: dark ? #D3D6DB : #3B4047;
+    out property <color> on-primary: dark ? #1B1D20 : #FFFFFF;
+    out property <color> primary-container: dark ? #3A3E44 : #DDE0E5;
+    out property <color> on-primary-container: dark ? #EDEEF0 : #1B1D20;
+    out property <color> secondary: dark ? #B6BAC0 : #585C62;
+    out property <color> secondary-container: dark ? #33373C : #E1E3E7;
+    out property <color> on-secondary-container: dark ? #E1E3E6 : #1B1D20;
+    out property <color> tertiary: dark ? #B6BAC0 : #585C62;
+    out property <color> tertiary-container: dark ? #3A3E44 : #DDE0E5;
+    out property <color> on-tertiary-container: dark ? #E1E3E6 : #1B1D20;
     out property <color> error: dark ? #FFB4AB : #BA1A1A;
     out property <color> error-container: dark ? #93000A : #FFDAD6;
     out property <color> on-error-container: dark ? #FFDAD6 : #410002;
-    out property <color> surface: dark ? #0E1217 : #F8F9FF;
-    out property <color> surface-container-lowest: dark ? #090D12 : #FFFFFF;
-    out property <color> surface-container-low: dark ? #161B21 : #F2F3F9;
-    out property <color> surface-container: dark ? #1A1F25 : #ECEEF4;
-    out property <color> surface-container-high: dark ? #252A30 : #E6E8EE;
-    out property <color> surface-container-highest: dark ? #30353B : #E1E2E8;
-    out property <color> on-surface: dark ? #E1E2E8 : #191C20;
-    out property <color> on-surface-variant: dark ? #C1C7D0 : #41474F;
-    out property <color> outline: dark ? #8B919A : #717880;
-    out property <color> outline-variant: dark ? #41474F : #C1C7D0;
-    out property <color> wall-top: dark ? #0B1B2C : #D9E8F8;
-    out property <color> wall-bottom: dark ? #0A1218 : #EDF3F8;
+    out property <color> surface: dark ? #1B1C1E : #F5F5F6;
+    out property <color> surface-container-lowest: dark ? #151617 : #FFFFFF;
+    out property <color> surface-container-low: dark ? #1F2022 : #F0F0F2;
+    out property <color> surface-container: dark ? #242527 : #EAEAEC;
+    out property <color> surface-container-high: dark ? #2D2E31 : #E4E4E6;
+    out property <color> surface-container-highest: dark ? #37383C : #DEDEE0;
+    out property <color> on-surface: dark ? #E6E7E9 : #1B1C1E;
+    out property <color> on-surface-variant: dark ? #B0B3B9 : #47494E;
+    out property <color> outline: dark ? #878A90 : #76787D;
+    out property <color> outline-variant: dark ? #45474B : #C4C6CA;
+    out property <color> wall-top: dark ? #161718 : #E4E4E6;
+    out property <color> wall-bottom: dark ? #0B0C0D : #F5F5F6;
 
     out property <float> glass-alpha: low-end ? 1.0 : 0.72;
 
@@ -61,8 +61,11 @@ export component Icon inherits Text {
     in property <string> name;
     in property <length> size: 24px;
     in property <color> tint: Theme.on-surface;
-    width: size;
-    height: size;
+    in property <bool> always: false;
+    property <bool> shown: always || name == "check" || name == "close" || name == "expand_more" || name == "expand_less" || name == "error";
+    width: shown ? size : 0px;
+    height: shown ? size : 0px;
+    visible: shown;
     color: tint;
     font-size: Theme.symbols ? size : size * 0.8;
     font-weight: 400;
@@ -71,7 +74,7 @@ export component Icon inherits Text {
     vertical-alignment: center;
     accessible-role: none;
     text: Theme.symbols ? (
-        name == "check" ? "\u{e668}"
+        name == "check" ? "\u{e5ca}"
         : name == "check_circle" ? "\u{f0be}"
         : name == "close" ? "\u{e5cd}"
         : name == "download" ? "\u{f090}"
@@ -147,7 +150,8 @@ export component Txt inherits Text {
     font-weight: role == "displayS" ? 400
         : role == "headlineM" || role == "headlineS" ? 500
         : role == "titleL" || role == "titleM" || role == "titleS" || role == "labelL" || role == "labelM" || role == "labelS" ? 600
-        : 400;
+        : role == "mono" ? 400
+        : 500;
     letter-spacing: role == "displayS" || role == "headlineM" || role == "headlineS" ? -0.02 * self.font-size : 0px;
     font-family: role == "mono" ? Theme.mono : Theme.font;
 }
@@ -324,6 +328,7 @@ export component IconButton inherits Rectangle {
         root.clicked();
     }
     Icon {
+        always: true;
         name: root.icon;
         size: 24px;
         tint: root.tint;
@@ -539,15 +544,6 @@ export component NavItem inherits Rectangle {
     if !root.compact: HorizontalLayout {
         padding-left: 16px;
         padding-right: 16px;
-        spacing: 12px;
-        VerticalLayout {
-            alignment: center;
-            Icon {
-                name: root.icon;
-                size: 24px;
-                tint: root.selected ? Theme.on-secondary-container : Theme.on-surface-variant;
-            }
-        }
         Text {
             text: root.text;
             color: root.selected ? Theme.on-secondary-container : Theme.on-surface-variant;
@@ -573,6 +569,7 @@ export component NavItem inherits Rectangle {
         }
     }
     if root.compact: Icon {
+        always: true;
         name: root.icon;
         size: 24px;
         tint: root.selected ? Theme.on-secondary-container : Theme.on-surface-variant;
@@ -594,28 +591,14 @@ export component NavItem inherits Rectangle {
 }
 
 export component Backdrop inherits Rectangle {
-    background: Theme.low-end ? Theme.surface : @linear-gradient(180deg, Theme.wall-top 0%, Theme.wall-bottom 100%);
+    background: Theme.low-end ? Theme.surface : Theme.dark ? @linear-gradient(180deg, #161718 0%, #131415 55%, #0B0C0D 100%) : @linear-gradient(180deg, Theme.wall-top 0%, Theme.wall-bottom 100%);
+    clip: true;
     if !Theme.low-end: Rectangle {
-        width: root.width;
-        height: root.height;
-        clip: true;
-        for i in 7: Rectangle {
-            property <length> d: root.width * 0.95 * (1 - i / 8);
-            x: root.width * 0.66 - self.d / 2;
-            y: root.height * 0.02 - self.d / 2;
-            width: self.d;
-            height: self.d;
-            border-radius: self.d / 2;
-            background: Theme.primary.with-alpha(Theme.dark ? 0.035 : 0.05);
-        }
-        for i in 7: Rectangle {
-            property <length> d: root.width * 0.75 * (1 - i / 8);
-            x: root.width * 0.1 - self.d / 2;
-            y: root.height * 0.98 - self.d / 2;
-            width: self.d;
-            height: self.d;
-            border-radius: self.d / 2;
-            background: Theme.tertiary.with-alpha(Theme.dark ? 0.03 : 0.045);
-        }
+        width: root.width * 1.2;
+        height: self.width;
+        x: root.width * 0.35;
+        y: root.height * 0.25;
+        border-radius: self.width / 2;
+        background: Theme.tertiary.with-alpha(0.06);
     }
 }

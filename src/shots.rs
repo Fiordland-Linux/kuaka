@@ -150,7 +150,7 @@ fn scenes() -> Vec<Scene> {
             Box::new(|ui: &App| {
                 apply(ui, &demo(true), false);
                 ui.set_stage("updating".into());
-                ui.set_headline("updating".into());
+                ui.set_headline("Updating".into());
                 ui.set_subline("Keep your PC on. You can keep working while this runs.".into());
                 ui.set_step("Updating mesa".into());
                 ui.set_progress(0.62);
@@ -168,7 +168,7 @@ fn scenes() -> Vec<Scene> {
                 };
                 apply(ui, &s, false);
                 ui.set_stage("done".into());
-                ui.set_headline("all done".into());
+                ui.set_headline("All done".into());
                 ui.set_subline("Everything that was waiting is installed.".into());
                 ui.set_step("Finished".into());
                 ui.set_progress(1.0);
@@ -180,7 +180,7 @@ fn scenes() -> Vec<Scene> {
             Box::new(|ui: &App| {
                 apply(ui, &demo(true), false);
                 ui.set_stage("error".into());
-                ui.set_headline("the update stopped".into());
+                ui.set_headline("The update stopped".into());
                 ui.set_subline(
                     "The details below say what happened. You can try again once it is fixed."
                         .into(),

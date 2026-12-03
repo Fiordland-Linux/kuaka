@@ -1,4 +1,4 @@
-import { Theme, Icon, Txt, Badge, Loader, PillButton, IconButton, Card, Chip, Switch, WavyProgress, NavItem, Backdrop } from "fiord.slint";
+import { Theme, Icon, Txt, Loader, PillButton, IconButton, Card, Chip, Switch, WavyProgress, NavItem, Backdrop } from "fiord.slint";
 
 export { Theme }
 
@@ -67,17 +67,6 @@ component GroupCard inherits Card {
         spacing: 12px;
         HorizontalLayout {
             spacing: 16px;
-            Rectangle {
-                width: 44px;
-                height: 44px;
-                border-radius: Theme.md;
-                background: root.group.kind == "pacman" ? Theme.primary-container : root.group.kind == "flatpak" ? Theme.tertiary-container : Theme.secondary-container;
-                Icon {
-                    name: root.group.icon;
-                    size: 24px;
-                    tint: root.group.kind == "pacman" ? Theme.on-primary-container : root.group.kind == "flatpak" ? Theme.on-tertiary-container : Theme.on-secondary-container;
-                }
-            }
             VerticalLayout {
                 alignment: center;
                 spacing: 2px;
@@ -95,8 +84,7 @@ component GroupCard inherits Card {
             if root.group.restart: VerticalLayout {
                 alignment: center;
                 Chip {
-                    text: "restart after";
-                    icon: "restart_alt";
+                    text: "Restart after";
                     selected: true;
                     tone: Theme.tertiary-container;
                     ink: Theme.on-tertiary-container;
@@ -105,8 +93,7 @@ component GroupCard inherits Card {
             if root.group.kind == "aur": VerticalLayout {
                 alignment: center;
                 PillButton {
-                    text: "update in terminal";
-                    icon: "terminal";
+                    text: "Update in terminal";
                     kind: "outlined";
                     enabled: !root.busy;
                     clicked => {
@@ -118,7 +105,7 @@ component GroupCard inherits Card {
                 alignment: center;
                 IconButton {
                     icon: root.open ? "expand_less" : "expand_more";
-                    label: root.open ? "hide packages" : "show packages";
+                    label: root.open ? "Hide packages" : "Show packages";
                     clicked => {
                         root.open = !root.open;
                     }
@@ -189,14 +176,9 @@ component NewsView inherits Card {
         spacing: 8px;
         HorizontalLayout {
             spacing: 8px;
-            Icon {
-                name: root.item.warn ? "warning" : "newspaper";
-                size: 18px;
-                tint: root.item.warn ? Theme.tertiary : Theme.primary;
-            }
             Txt {
                 role: "labelM";
-                text: root.item.kind == "arch" ? "read before updating" : root.item.kind == "release" ? "coming in this update" : "release notes";
+                text: root.item.kind == "arch" ? "Read before updating" : root.item.kind == "release" ? "Coming in this update" : "Release notes";
                 color: root.item.warn ? Theme.tertiary : Theme.primary;
                 vertical-alignment: center;
             }
@@ -230,8 +212,7 @@ component NewsView inherits Card {
         if root.item.link != "": HorizontalLayout {
             alignment: start;
             PillButton {
-                text: "read more";
-                icon: "open_in_new";
+                text: "Read more";
                 kind: "text";
                 clicked => {
                     root.open(root.item.link);
@@ -253,14 +234,6 @@ component SettingRow inherits HorizontalLayout {
     spacing: 16px;
     padding-top: 6px;
     padding-bottom: 6px;
-    VerticalLayout {
-        alignment: center;
-        Icon {
-            name: root.icon;
-            size: 24px;
-            tint: Theme.on-surface-variant;
-        }
-    }
     VerticalLayout {
         alignment: center;
         spacing: 2px;
@@ -290,7 +263,7 @@ export component App inherits Window {
     in property <string> version;
     in property <string> release;
     in property <string> stage: "checking";
-    in property <string> headline: "checking for updates";
+    in property <string> headline: "Checking for updates";
     in property <string> subline;
     in property <bool> can-update;
     in property <bool> has-aur;
@@ -364,15 +337,13 @@ export component App inherits Window {
                     padding-bottom: 18px;
                     spacing: 12px;
                     alignment: root.compact ? center : start;
-                    Badge {
-                        icon: "system_update_alt";
-                        size: 40px;
-                        shape: "c12";
-                        fill: Theme.primary;
-                        tint: Theme.on-primary;
+                    Image {
+                        source: @image-url("fiordland.svg");
+                        width: 32px;
+                        height: 32px;
                     }
                     if !root.compact: Text {
-                        text: "kuaka";
+                        text: "Kuaka";
                         color: Theme.on-surface;
                         font-size: 22px;
                         font-weight: 700;
@@ -382,7 +353,7 @@ export component App inherits Window {
                 }
                 NavItem {
                     icon: "download";
-                    text: "updates";
+                    text: "Updates";
                     compact: root.compact;
                     selected: root.page == 0;
                     badge: root.pending-count;
@@ -392,7 +363,7 @@ export component App inherits Window {
                 }
                 NavItem {
                     icon: "newspaper";
-                    text: "news";
+                    text: "News";
                     compact: root.compact;
                     selected: root.page == 1;
                     clicked => {
@@ -401,7 +372,7 @@ export component App inherits Window {
                 }
                 NavItem {
                     icon: "history";
-                    text: "history";
+                    text: "History";
                     compact: root.compact;
                     selected: root.page == 2;
                     clicked => {
@@ -410,7 +381,7 @@ export component App inherits Window {
                 }
                 NavItem {
                     icon: "settings";
-                    text: "settings";
+                    text: "Settings";
                     compact: root.compact;
                     selected: root.page == 3;
                     clicked => {
@@ -424,16 +395,14 @@ export component App inherits Window {
                     spacing: 8px;
                     alignment: start;
                     Chip {
-                        text: "donate";
-                        icon: "favorite";
+                        text: "Donate";
                         interactive: true;
                         clicked => {
                             root.donate();
                         }
                     }
                     Chip {
-                        text: "discord";
-                        icon: "forum";
+                        text: "Discord";
                         interactive: true;
                         clicked => {
                             root.discord();
@@ -447,7 +416,7 @@ export component App inherits Window {
                         alignment: center;
                         IconButton {
                             icon: "favorite";
-                            label: "donate";
+                            label: "Donate";
                             clicked => {
                                 root.donate();
                             }
@@ -457,7 +426,7 @@ export component App inherits Window {
                         alignment: center;
                         IconButton {
                             icon: "forum";
-                            label: "discord";
+                            label: "Discord";
                             clicked => {
                                 root.discord();
                             }
@@ -489,19 +458,6 @@ export component App inherits Window {
                             if root.checking || root.busy: Loader {
                                 size: 64px;
                             }
-                            if !root.checking && !root.busy: Badge {
-                                size: 64px;
-                                icon: root.stage == "error" || root.stage == "offline" ? "error"
-                                    : root.stage == "updates" ? "download"
-                                    : root.restart-needed ? "restart_alt"
-                                    : "check";
-                                fill: root.stage == "error" || root.stage == "offline" ? Theme.error-container
-                                    : root.stage == "updates" ? Theme.primary-container
-                                    : Theme.tertiary-container;
-                                tint: root.stage == "error" || root.stage == "offline" ? Theme.on-error-container
-                                    : root.stage == "updates" ? Theme.on-primary-container
-                                    : Theme.on-tertiary-container;
-                            }
                             VerticalLayout {
                                 alignment: center;
                                 spacing: 4px;
@@ -522,37 +478,32 @@ export component App inherits Window {
                             spacing: 10px;
                             alignment: start;
                             if root.stage == "updates" && root.can-update: PillButton {
-                                text: "update now";
-                                icon: "download";
+                                text: "Update now";
                                 clicked => {
                                     root.update();
                                 }
                             }
                             if root.stage == "done" && root.restart-needed: PillButton {
-                                text: "restart now";
-                                icon: "restart_alt";
+                                text: "Restart now";
                                 clicked => {
                                     root.restart();
                                 }
                             }
                             if root.stage == "error": PillButton {
-                                text: "try again";
-                                icon: "refresh";
+                                text: "Try again";
                                 enabled: root.can-update;
                                 clicked => {
                                     root.update();
                                 }
                             }
                             if root.has-aur && !root.busy && !root.checking && !root.can-update: PillButton {
-                                text: "update in terminal";
-                                icon: "terminal";
+                                text: "Update in terminal";
                                 clicked => {
                                     root.aur();
                                 }
                             }
                             PillButton {
-                                text: root.checking ? "checking" : "check again";
-                                icon: "refresh";
+                                text: root.checking ? "Checking" : "Check again";
                                 kind: "tonal";
                                 enabled: !root.busy && !root.checking;
                                 clicked => {
@@ -568,11 +519,6 @@ export component App inherits Window {
                                 padding: 14px;
                                 padding-left: 16px;
                                 spacing: 12px;
-                                Icon {
-                                    name: "photo_camera";
-                                    size: 20px;
-                                    tint: Theme.tertiary;
-                                }
                                 Txt {
                                     role: "bodyM";
                                     text: root.snapshot-note;
@@ -592,19 +538,11 @@ export component App inherits Window {
                                 spacing: 14px;
                                 VerticalLayout {
                                     alignment: center;
-                                    Icon {
-                                        name: "restart_alt";
-                                        size: 24px;
-                                        tint: Theme.on-tertiary-container;
-                                    }
-                                }
-                                VerticalLayout {
-                                    alignment: center;
                                     spacing: 2px;
                                     horizontal-stretch: 1;
                                     Txt {
                                         role: "titleS";
-                                        text: "restart to finish updating";
+                                        text: "Restart to finish updating";
                                         color: Theme.on-tertiary-container;
                                     }
                                     Txt {
@@ -616,7 +554,7 @@ export component App inherits Window {
                                 if root.stage != "done": VerticalLayout {
                                     alignment: center;
                                     PillButton {
-                                        text: "restart";
+                                        text: "Restart";
                                         kind: "outlined";
                                         clicked => {
                                             root.restart();
@@ -669,8 +607,7 @@ export component App inherits Window {
                                 HorizontalLayout {
                                     alignment: start;
                                     PillButton {
-                                        text: root.log-open ? "hide details" : "show details";
-                                        icon: "terminal";
+                                        text: root.log-open ? "Hide details" : "Show details";
                                         kind: "text";
                                         clicked => {
                                             root.log-open = !root.log-open;
@@ -704,7 +641,7 @@ export component App inherits Window {
                         }
 
                         if root.groups.length > 0: Section {
-                            text: root.stage == "done" ? "still waiting" : "waiting to install";
+                            text: root.stage == "done" ? "Still waiting" : "Waiting to install";
                         }
 
                         for g in root.groups: GroupCard {
@@ -716,7 +653,7 @@ export component App inherits Window {
                         }
 
                         if root.stage == "uptodate" && root.news.length > 0: Section {
-                            text: "latest from Fiordland";
+                            text: "Latest from Fiordland";
                         }
 
                         if root.stage == "uptodate" && root.news.length > 0: NewsView {
@@ -753,7 +690,7 @@ export component App inherits Window {
                         alignment: start;
                         Txt {
                             role: "headlineM";
-                            text: "news";
+                            text: "News";
                         }
                         Txt {
                             role: "bodyL";
@@ -781,7 +718,7 @@ export component App inherits Window {
                         alignment: start;
                         Txt {
                             role: "headlineM";
-                            text: "history";
+                            text: "History";
                         }
                         Txt {
                             role: "bodyL";
@@ -798,17 +735,6 @@ export component App inherits Window {
                                 spacing: 12px;
                                 HorizontalLayout {
                                     spacing: 16px;
-                                    Rectangle {
-                                        width: 40px;
-                                        height: 40px;
-                                        border-radius: 20px;
-                                        background: Theme.secondary-container;
-                                        Icon {
-                                            name: "photo_camera";
-                                            size: 20px;
-                                            tint: Theme.on-secondary-container;
-                                        }
-                                    }
                                     VerticalLayout {
                                         alignment: center;
                                         spacing: 2px;
@@ -828,8 +754,7 @@ export component App inherits Window {
                                     VerticalLayout {
                                         alignment: center;
                                         PillButton {
-                                            text: "undo";
-                                            icon: "undo";
+                                            text: "Undo";
                                             kind: "outlined";
                                             enabled: !root.busy;
                                             clicked => {
@@ -850,7 +775,7 @@ export component App inherits Window {
                                     VerticalLayout {
                                         alignment: center;
                                         PillButton {
-                                            text: "restore";
+                                            text: "Restore";
                                             kind: "danger";
                                             enabled: !root.busy;
                                             clicked => {
@@ -876,23 +801,21 @@ export component App inherits Window {
                         alignment: start;
                         Txt {
                             role: "headlineM";
-                            text: "settings";
+                            text: "Settings";
                         }
                         Card {
                             VerticalLayout {
                                 padding: 20px;
                                 spacing: 12px;
                                 SettingRow {
-                                    icon: "schedule";
                                     title: "Check for updates";
                                     detail: "The tray checks in the background, then waits this long before checking again.";
                                 }
                                 HorizontalLayout {
                                     spacing: 8px;
                                     alignment: start;
-                                    padding-left: 40px;
                                     for h in [3, 6, 12, 24]: Chip {
-                                        text: h == 24 ? "once a day" : "every " + h + " h";
+                                        text: h == 24 ? "Once a day" : "Every " + h + " h";
                                         icon: root.interval-hours == h ? "check" : "";
                                         selected: root.interval-hours == h;
                                         interactive: true;
@@ -907,13 +830,12 @@ export component App inherits Window {
                                     background: Theme.outline-variant.with-alpha(0.5);
                                 }
                                 SettingRow {
-                                    icon: "notifications";
                                     title: "Notify me when updates are ready";
                                     detail: "At most once a day, and only for updates you haven't been told about.";
                                     VerticalLayout {
                                         alignment: center;
                                         Switch {
-                                            label: "notifications";
+                                            label: "Notifications";
                                             checked <=> root.notify;
                                             toggled => {
                                                 root.settings-changed();
@@ -922,13 +844,12 @@ export component App inherits Window {
                                     }
                                 }
                                 SettingRow {
-                                    icon: "battery_alert";
                                     title: "Wait while on battery";
                                     detail: "Checks resume once the charger is plugged in.";
                                     VerticalLayout {
                                         alignment: center;
                                         Switch {
-                                            label: "wait while on battery";
+                                            label: "Wait while on battery";
                                             checked <=> root.pause-battery;
                                             toggled => {
                                                 root.settings-changed();
@@ -937,13 +858,12 @@ export component App inherits Window {
                                     }
                                 }
                                 SettingRow {
-                                    icon: "wifi";
                                     title: "Wait on metered connections";
                                     detail: "Uses what NetworkManager knows about the connection.";
                                     VerticalLayout {
                                         alignment: center;
                                         Switch {
-                                            label: "wait on metered connections";
+                                            label: "Wait on metered connections";
                                             checked <=> root.pause-metered;
                                             toggled => {
                                                 root.settings-changed();
@@ -958,7 +878,6 @@ export component App inherits Window {
                                 padding: 20px;
                                 spacing: 6px;
                                 SettingRow {
-                                    icon: "info";
                                     title: "Kuaka " + root.version + (root.release == "" ? "" : "  ·  Fiordland " + root.release);
                                     detail: root.mode-note;
                                 }
