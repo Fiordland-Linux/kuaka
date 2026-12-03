@@ -36,7 +36,7 @@ Settings live in `~/.config/kuaka/kuaka.conf` and the tray's notification memory
 cargo build --release --locked
 ```
 
-Install `dist/kuaka-helper` to `/usr/lib/kuaka/`, `dist/lat.apollo44.kuaka.policy` to `/usr/share/polkit-1/actions/`, `dist/kuaka.desktop` to `/usr/share/applications/` and `dist/kuaka-tray.desktop` to `/etc/xdg/autostart/`.
+Install `dist/kuaka-helper` to `/usr/lib/kuaka/`, `dist/org.fiordlandlinux.kuaka.policy` to `/usr/share/polkit-1/actions/`, `dist/kuaka.desktop` to `/usr/share/applications/` and `dist/kuaka-tray.desktop` to `/etc/xdg/autostart/`.
 
 Runtime: `tawaki`, `polkit`, `pacman-contrib`, `snapper` and `snap-pac` (optional), `flatpak` (optional), `inter-font` and `ttf-material-symbols-variable` (optional, for the full look).
 

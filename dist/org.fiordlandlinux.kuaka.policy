@@ -4,7 +4,7 @@
 <policyconfig>
   <vendor>Fiordland Linux</vendor>
   <vendor_url>https://fiordlandlinux.org</vendor_url>
-  <action id="lat.apollo44.kuaka.helper">
+  <action id="org.fiordlandlinux.kuaka.helper">
     <description>Update the system or restore a snapshot</description>
     <message>Kuaka needs your password to change the system</message>
     <icon_name>system-software-update</icon_name>
