@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 
 pub const PKEXEC: &str = "/usr/bin/pkexec";
 pub const HELPER: &str = "/usr/lib/kuaka/kuaka-helper";
+pub const POLKIT_AGENT: &str = "/usr/lib/fiordland/polkit-agent";
 pub const TAWAKI: &str = "/usr/bin/tawaki";
 pub const FLATPAK: &str = "/usr/bin/flatpak";
 pub const PACMAN: &str = "/usr/bin/pacman";

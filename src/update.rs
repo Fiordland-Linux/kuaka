@@ -96,7 +96,7 @@ fn stream(
     mut cmd: Command,
     on: &dyn Fn(Event),
     mut parse: impl FnMut(&str) -> Option<(String, f32)>,
-) -> Result<i32> {
+) -> Result<(i32, String)> {
     let mut child = cmd
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -113,6 +113,7 @@ fn stream(
         readers.push(std::thread::spawn(move || pump(err, tx)));
     }
     drop(tx);
+    let mut tail: Vec<String> = Vec::new();
     for line in rx {
         let line = sys::clean_line(&line);
         let line = line.trim_end();
@@ -123,13 +124,17 @@ fn stream(
             on(Event::Status(s));
             on(Event::Progress(p));
         }
+        if tail.len() == 20 {
+            tail.remove(0);
+        }
+        tail.push(line.to_string());
         on(Event::Log(line.to_string()));
     }
     for r in readers {
         let _ = r.join();
     }
     let status = child.wait()?;
-    Ok(status.code().unwrap_or(-1))
+    Ok((status.code().unwrap_or(-1), tail.join("\n")))
 }
 
 fn pump(r: impl Read, tx: mpsc::Sender<String>) {
@@ -144,22 +149,36 @@ fn pump(r: impl Read, tx: mpsc::Sender<String>) {
     }
 }
 
-fn pkexec_result(code: i32) -> Result<()> {
+fn pkexec_result(code: i32, out: &str) -> Result<()> {
     match code {
         0 => Ok(()),
         126 => bail!("Cancelled: the password prompt was closed."),
-        127 => bail!("Not allowed: your account needs administrator rights."),
+        127 if out.contains("No authentication agent") => bail!(
+            "No password prompt is running, so kuaka couldn't ask for your password. Log out and back in, then try again."
+        ),
+        127 => bail!(
+            "Your password wasn't accepted. After 3 wrong tries Fiordland locks admin access for 10 minutes, so wait a bit and try again."
+        ),
         2 => bail!("The update helper refused the request."),
         -1 => bail!("The update stopped unexpectedly."),
         c => bail!("The update stopped with an error (code {c}). The details below say why."),
     }
 }
 
-fn upgrade_result(code: i32) -> Result<()> {
+fn upgrade_result(code: i32, out: &str) -> Result<()> {
     if code == 3 {
         bail!("Another app is installing or updating software. Wait for it to finish, then try again.");
     }
-    pkexec_result(code)
+    pkexec_result(code, out)
+}
+
+fn ensure_agent() {
+    if sys::has(sys::POLKIT_AGENT) {
+        let _ = sys::command(sys::POLKIT_AGENT)
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+    }
 }
 
 fn helper(args: &[&str]) -> Result<Command> {
@@ -186,15 +205,16 @@ pub fn run(system: bool, flatpak: bool, expected: usize, on: &dyn Fn(Event)) -> 
         on(Event::Status("Waiting for your password".into()));
         on(Event::Progress(0.02));
         let mut progress = PacmanProgress::new(expected);
-        let code = stream(helper(&["upgrade"])?, on, |l| progress.feed(l))?;
-        upgrade_result(code)?;
+        ensure_agent();
+        let (code, out) = stream(helper(&["upgrade"])?, on, |l| progress.feed(l))?;
+        upgrade_result(code, &out)?;
     }
     if flatpak && sys::has(sys::FLATPAK) {
         on(Event::Status("Updating apps".into()));
         on(Event::Progress(if system { 0.95 } else { 0.1 }));
         let mut c = sys::command(sys::FLATPAK);
         c.args(["update", "-y", "--noninteractive"]);
-        match stream(c, on, |_| None)? {
+        match stream(c, on, |_| None)?.0 {
             0 => {}
             c => bail!("Flatpak stopped with an error (code {c}). The details below say why."),
         }
@@ -210,8 +230,9 @@ pub fn rollback(number: i32, on: &dyn Fn(Event)) -> Result<()> {
     on(Event::Status("Waiting for your password".into()));
     on(Event::Progress(0.05));
     let n = number.to_string();
-    let code = stream(helper(&["rollback", &n])?, on, |_| None)?;
-    pkexec_result(code)?;
+    ensure_agent();
+    let (code, out) = stream(helper(&["rollback", &n])?, on, |_| None)?;
+    pkexec_result(code, &out)?;
     on(Event::Progress(1.0));
     Ok(())
 }
@@ -298,15 +319,24 @@ mod tests {
 
     #[test]
     fn helper_allowlist() {
-        assert!(pkexec_result(126).is_err());
-        assert!(pkexec_result(0).is_ok());
-        let busy = upgrade_result(3).unwrap_err().to_string();
+        assert!(pkexec_result(126, "").is_err());
+        assert!(pkexec_result(0, "").is_ok());
+        let busy = upgrade_result(3, "").unwrap_err().to_string();
         assert!(busy.contains("Another app"));
-        assert!(!pkexec_result(3)
+        assert!(!pkexec_result(3, "")
             .unwrap_err()
             .to_string()
             .contains("Another app"));
-        assert!(upgrade_result(0).is_ok());
+        assert!(upgrade_result(0, "").is_ok());
+        let agent = pkexec_result(127, "Error executing command as another user: No authentication agent found.")
+            .unwrap_err()
+            .to_string();
+        assert!(agent.contains("No password prompt"));
+        let denied = pkexec_result(127, "Error executing command as another user: Not authorized")
+            .unwrap_err()
+            .to_string();
+        assert!(denied.contains("password wasn't accepted"));
+        assert!(!denied.contains("administrator rights"));
         if sys::has(sys::PKEXEC) && sys::has(sys::HELPER) {
             assert!(helper(&["upgrade"]).is_ok());
             assert!(helper(&["rollback", "12"]).is_ok());
