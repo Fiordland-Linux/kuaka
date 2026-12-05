@@ -328,13 +328,19 @@ mod tests {
             .to_string()
             .contains("Another app"));
         assert!(upgrade_result(0, "").is_ok());
-        let agent = pkexec_result(127, "Error executing command as another user: No authentication agent found.")
-            .unwrap_err()
-            .to_string();
+        let agent = pkexec_result(
+            127,
+            "Error executing command as another user: No authentication agent found.",
+        )
+        .unwrap_err()
+        .to_string();
         assert!(agent.contains("No password prompt"));
-        let denied = pkexec_result(127, "Error executing command as another user: Not authorized")
-            .unwrap_err()
-            .to_string();
+        let denied = pkexec_result(
+            127,
+            "Error executing command as another user: Not authorized",
+        )
+        .unwrap_err()
+        .to_string();
         assert!(denied.contains("password wasn't accepted"));
         assert!(!denied.contains("administrator rights"));
         if sys::has(sys::PKEXEC) && sys::has(sys::HELPER) {
